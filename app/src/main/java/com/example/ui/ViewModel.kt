@@ -1,7 +1,6 @@
 package com.example.ui
 
 import android.app.Application
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,7 +20,7 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: SongRepository
-    val musicPlayer = MusicPlayer()
+    val musicPlayer = MusicPlayer(application)
     private val aiHelper = KashiAiHelper()
 
     private val _searchQuery = MutableStateFlow("")
@@ -134,7 +133,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _aiThumbnail.value = null
         _metadataResult.value = null
         _isPlaying.value = true
-        musicPlayer.playSong(song.styles, song.seed)
+        musicPlayer.playSong(song.title, song.lyrics, song.styles, song.seed)
     }
 
     fun togglePlay() {
