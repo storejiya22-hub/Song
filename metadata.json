@@ -1,0 +1,6 @@
+{
+  "name": "Kashi Music Studio",
+  "description": "AI-powered music and lyrics creator with immersive mobile audio playback",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
