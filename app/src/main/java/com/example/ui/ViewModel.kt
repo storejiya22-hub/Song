@@ -2,10 +2,11 @@ package com.example.ui
 
 import android.app.Application
 import android.content.Context
-import android.net.Uri
+import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.KashiAiHelper
+import com.example.ai.MetadataResult
 import com.example.audio.MusicPlayer
 import com.example.data.SongDatabase
 import com.example.data.SongEntity
@@ -48,6 +49,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _aiLoading = MutableStateFlow(false)
     val aiLoading: StateFlow<Boolean> = _aiLoading.asStateFlow()
 
+    private val _aiThumbnail = MutableStateFlow<Bitmap?>(null)
+    val aiThumbnail: StateFlow<Bitmap?> = _aiThumbnail.asStateFlow()
+
+    private val _thumbnailLoading = MutableStateFlow(false)
+    val thumbnailLoading: StateFlow<Boolean> = _thumbnailLoading.asStateFlow()
+
+    private val _metadataResult = MutableStateFlow<MetadataResult?>(null)
+    val metadataResult: StateFlow<MetadataResult?> = _metadataResult.asStateFlow()
+
+    private val _metadataLoading = MutableStateFlow(false)
+    val metadataLoading: StateFlow<Boolean> = _metadataLoading.asStateFlow()
+
     init {
         val songDao = SongDatabase.getDatabase(application).songDao()
         repository = SongRepository(songDao)
@@ -85,17 +98,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun generateAiThumbnail() {
+        val song = _currentSong.value ?: return
+        viewModelScope.launch {
+            _thumbnailLoading.value = true
+            val bmp = aiHelper.generateThumbnail(song.title, song.styles)
+            _aiThumbnail.value = bmp
+            _thumbnailLoading.value = false
+        }
+    }
+
+    fun generateAiMetadata() {
+        val song = _currentSong.value ?: return
+        viewModelScope.launch {
+            _metadataLoading.value = true
+            val res = aiHelper.generateMetadata(song.title, song.lyrics)
+            _metadataResult.value = res
+            _metadataLoading.value = false
+        }
+    }
+
     fun deleteSong(id: Long) {
         viewModelScope.launch {
             repository.delete(id)
             if (_currentSong.value?.id == id) {
                 stopPlayback()
+                _aiThumbnail.value = null
+                _metadataResult.value = null
             }
         }
     }
 
     fun playSong(song: SongEntity) {
         _currentSong.value = song
+        _aiThumbnail.value = null
+        _metadataResult.value = null
         _isPlaying.value = true
         musicPlayer.playSong(song.styles, song.seed)
     }

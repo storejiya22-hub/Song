@@ -69,6 +69,54 @@ fun CreateScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Original AI Song Generator Banner
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = KashiCard2),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, KashiAccent.copy(alpha = 0.5f))
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = KashiAccent)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Original AI Song Studio",
+                        color = KashiText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Let Gemini generate a complete original song (title, style & lyrics) instantly based on your topic.",
+                    color = KashiMuted,
+                    fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        viewModel.generateOriginalAiSong(title.ifBlank { "Rainy night in Dhaka" }, styles) {
+                            title = ""
+                            lyrics = ""
+                            onSongCreated()
+                        }
+                    },
+                    enabled = !aiLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KashiAccent)
+                ) {
+                    Text(
+                        text = if (aiLoading) "Generating AI Song..." else "✨ Generate Original AI Song",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
         // Song Title Card
         Card(
             colors = CardDefaults.cardColors(containerColor = KashiCard),
@@ -275,7 +323,7 @@ fun CreateScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "♫ Create Song (Unlimited)",
+                    text = "♫ Create Song (Manual)",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp

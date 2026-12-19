@@ -1,8 +1,11 @@
 package com.example.ai
 
+import android.graphics.Bitmap
 import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.ImagePart
+import com.google.firebase.ai.type.ResponseModality
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
@@ -17,6 +20,12 @@ data class OriginalSongResult(
     val lyrics: String
 )
 
+data class MetadataResult(
+    val altTitles: List<String>,
+    val description: String,
+    val tags: List<String>
+)
+
 class KashiAiHelper {
     private val songSchema = Schema.obj(
         properties = mapOf(
@@ -26,7 +35,15 @@ class KashiAiHelper {
         )
     )
 
-    private val model by lazy {
+    private val metadataSchema = Schema.obj(
+        properties = mapOf(
+            "altTitles" to Schema.array(items = Schema.string(), description = "3 alternative catchy song titles"),
+            "description" to Schema.string(description = "Engaging song description and story for YouTube or social media"),
+            "tags" to Schema.array(items = Schema.string(), description = "6-8 relevant music tags and hashtags")
+        )
+    )
+
+    private val textModel by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig {
@@ -40,10 +57,33 @@ class KashiAiHelper {
         )
     }
 
+    private val metadataModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = metadataSchema
+                maxOutputTokens = 2048
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.MINIMAL
+                }
+            }
+        )
+    }
+
+    private val imageModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-nano-banana-2.1",
+            generationConfig = generationConfig {
+                responseModalities = listOf(ResponseModality.IMAGE)
+            }
+        )
+    }
+
     suspend fun generateOriginalSong(promptTopic: String, userMood: String): OriginalSongResult = withContext(Dispatchers.IO) {
         try {
             val prompt = "Create an original hit song based on theme/topic '$promptTopic' and requested mood/style '$userMood'. Return JSON with title, styles, and full lyrics."
-            val response = model.generateContent(prompt)
+            val response = textModel.generateContent(prompt)
             val jsonText = response.text ?: throw Exception("Empty response")
             val json = JSONObject(jsonText)
             OriginalSongResult(
@@ -64,5 +104,41 @@ class KashiAiHelper {
     suspend fun generateLyrics(topic: String, mood: String): String = withContext(Dispatchers.IO) {
         val res = generateOriginalSong(topic, mood)
         res.lyrics
+    }
+
+    suspend fun generateMetadata(songTitle: String, songLyrics: String): MetadataResult = withContext(Dispatchers.IO) {
+        try {
+            val prompt = "Generate SEO metadata for song titled '$songTitle' with lyrics: '$songLyrics'. Provide alternative catchy titles, an engaging description, and relevant tags/hashtags."
+            val response = metadataModel.generateContent(prompt)
+            val jsonText = response.text ?: throw Exception("Empty response")
+            val json = JSONObject(jsonText)
+            val titlesArr = json.optJSONArray("altTitles") ?: org.json.JSONArray()
+            val altTitles = (0 until titlesArr.length()).map { titlesArr.getString(it) }
+            val desc = json.optString("description", "An amazing original AI generated song about $songTitle.")
+            val tagsArr = json.optJSONArray("tags") ?: org.json.JSONArray()
+            val tags = (0 until tagsArr.length()).map { tagsArr.getString(it) }
+            MetadataResult(altTitles, desc, tags)
+        } catch (e: Exception) {
+            Log.e("KashiAiHelper", "Metadata generation failed", e)
+            MetadataResult(
+                listOf("$songTitle (Remix)", "$songTitle (Acoustic)", "$songTitle (Lo-Fi)"),
+                "A soulful melody titled $songTitle.",
+                listOf("#BanglaMusic", "#AISong", "#KashiStudio", "#MusicProduction")
+            )
+        }
+    }
+
+    suspend fun generateThumbnail(songTitle: String, songStyles: String): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            val prompt = "Create a stunning, vibrant album cover artwork thumbnail for song titled '$songTitle' with musical style '$songStyles'. Modern neon aesthetics, high artistic quality."
+            val response = imageModel.generateContent(prompt)
+            val imagePart = response.candidates.firstOrNull()
+                ?.content?.parts?.filterIsInstance<ImagePart>()
+                ?.firstOrNull()
+            imagePart?.image
+        } catch (e: Exception) {
+            Log.e("KashiAiHelper", "Thumbnail generation failed", e)
+            null
+        }
     }
 }

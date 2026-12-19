@@ -2,13 +2,16 @@ package com.example.ui
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
@@ -18,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +40,10 @@ fun PlayerScreen(
     val context = LocalContext.current
     val currentSong by viewModel.currentSong.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
+    val aiThumbnail by viewModel.aiThumbnail.collectAsState()
+    val thumbnailLoading by viewModel.thumbnailLoading.collectAsState()
+    val metadataResult by viewModel.metadataResult.collectAsState()
+    val metadataLoading by viewModel.metadataLoading.collectAsState()
 
     val gradientColors = remember(currentSong?.title, currentSong?.seed) {
         val title = currentSong?.title ?: "Default"
@@ -72,10 +81,43 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(200.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(Brush.linearGradient(gradientColors))
-                )
+                        .background(Brush.linearGradient(gradientColors)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (thumbnailLoading) {
+                        CircularProgressIndicator(color = Color.White)
+                    } else if (aiThumbnail != null) {
+                        Image(
+                            bitmap = aiThumbnail!!.asImageBitmap(),
+                            contentDescription = "AI Thumbnail",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 1-Click AI Thumbnail Button
+                Button(
+                    onClick = { viewModel.generateAiThumbnail() },
+                    enabled = currentSong != null && !thumbnailLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KashiCard2),
+                    border = BorderStroke(1.dp, KashiAccent.copy(alpha = 0.5f))
+                ) {
+                    Icon(Icons.Default.Image, contentDescription = null, tint = KashiAccent, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (thumbnailLoading) "Creating AI Thumbnail..." else "🎨 1-Click AI Thumbnail",
+                        color = KashiText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = currentSong?.title ?: "Select a song",
@@ -174,6 +216,63 @@ fun PlayerScreen(
                             fontSize = 14.sp
                         )
                     }
+                }
+            }
+        }
+
+        // AI Titles, Description & Tags Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = KashiCard),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, KashiBorder)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "✨ AI Titles, Description & Tags",
+                        fontSize = 13.sp,
+                        color = KashiText,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(
+                        onClick = { viewModel.generateAiMetadata() },
+                        enabled = currentSong != null && !metadataLoading
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = KashiAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(if (metadataLoading) "Generating..." else "Generate", fontSize = 12.sp, color = KashiAccent)
+                    }
+                }
+
+                if (metadataResult != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Alternative Titles:", fontSize = 11.sp, color = KashiMuted, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    metadataResult!!.altTitles.forEach { alt ->
+                        Text("• $alt", fontSize = 13.sp, color = KashiText)
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Description:", fontSize = 11.sp, color = KashiMuted, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(metadataResult!!.description, fontSize = 13.sp, color = Color(0xFFD8DFED), lineHeight = 18.sp)
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Tags & Hashtags:", fontSize = 11.sp, color = KashiMuted, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(metadataResult!!.tags.joinToString(" "), fontSize = 13.sp, color = KashiAccent)
+                } else {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Tap 'Generate' to create catchy titles, description, and tags for social media or YouTube.",
+                        fontSize = 12.sp,
+                        color = KashiMuted
+                    )
                 }
             }
         }
